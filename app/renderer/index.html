@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>生命余额便笺</title>
+  <style>
+    /* ─── Reset & Base ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink:         #1A1A1A;
+      --dust:        #8B8680;
+      --parchment:   #F5F2EB;
+      --warm-gray:   #E8E5DE;
+      --card-bg:     #FEFDF9;
+      --vermilion:   #C43C32;
+      --amber:       #D4A843;
+      --sage:        #7A9E7E;
+      --font-serif:  'Noto Serif SC', 'SimSun', serif;
+      --font-sans:   'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      font-weight: 400;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      background: var(--parchment);
+    }
+
+    /* ─── Title Bar ─── */
+    .title-bar {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background: var(--parchment);
+      border-bottom: 1px solid var(--warm-gray);
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .title-bar .app-title {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: 1px;
+      pointer-events: none;
+    }
+
+    .title-bar .window-controls {
+      display: flex;
+      gap: 4px;
+    }
+
+    .win-btn {
+      width: 26px;
+      height: 26px;
+      border: none;
+      background: transparent;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--dust);
+      transition: all 150ms ease;
+      outline: none;
+      font-size: 14px;
+    }
+
+    .win-btn:hover { background: var(--warm-gray); color: var(--ink); }
+
+    /* ─── Main Layout ─── */
+    .main-area {
+      height: calc(100vh - 38px);
+      overflow: hidden;
+      background: var(--parchment);
+      padding: 20px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* ─── Life Counter ─── */
+    .life-counter {
+      background: var(--card-bg);
+      border-radius: 8px;
+      padding: 20px;
+      border: 1px solid var(--warm-gray);
+      width: 100%;
+      max-width: 388px;
+      flex-shrink: 0;
+    }
+
+    .counter-header {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 3px;
+      color: var(--dust);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .counter-main {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .counter-number {
+      font-family: var(--font-serif);
+      font-size: 48px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -1px;
+      transition: color 600ms ease;
+    }
+
+    .counter-number.healthy { color: var(--sage); }
+    .counter-number.medium  { color: var(--amber); }
+    .counter-number.low     { color: var(--vermilion); }
+
+    .counter-suffix {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 300;
+      color: var(--dust);
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .label-elapsed {
+      font-size: 11px;
+      font-weight: 300;
+      color: var(--dust);
+      letter-spacing: 0.3px;
+    }
+
+    .label-pct {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .progress-dots {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 1.5px;
+      align-items: center;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    .progress-dots .dot {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--warm-gray);
+      flex: 0 0 auto;
+      transition: background 600ms ease;
+    }
+
+    .progress-dots .dot.filled { background: var(--sage); }
+    .progress-dots .dot.filled.medium { background: var(--amber); }
+    .progress-dots .dot.filled.low { background: var(--vermilion); }
+    .progress-dots .dot.current {
+      width: 5px; height: 5px;
+      background: var(--sage);
+      animation: dotPulse 2.4s ease-in-out infinite;
+    }
+    .progress-dots .dot.current.medium { background: var(--amber); }
+    .progress-dots .dot.current.low { background: var(--vermilion); }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.5; }
+    }
+
+    .daily-quote {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 400;
+      font-style: italic;
+      line-height: 1.7;
+      color: var(--ink);
+      opacity: 0.85;
+      padding-top: 12px;
+      border-top: 1px solid var(--warm-gray);
+    }
+
+    .daily-quote::before { content: '\300C'; font-style: normal; color: var(--dust); }
+    .daily-quote::after  { content: '\300D'; font-style: normal; color: var(--dust); }
+
+    /* ─── Single Note Editor ─── */
+    .note-editor {
+      background: var(--card-bg);
+      border-radius: 8px;
+      border: 1px solid var(--warm-gray);
+      width: 100%;
+      max-width: 388px;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .note-body {
+      flex: 1;
+      padding: 14px 16px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--ink);
+      outline: none;
+      word-break: break-word;
+      overflow-y: auto;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Lists inside note editor */
+    .note-body ol, .note-body ul {
+      padding-left: 24px;
+      margin: 4px 0;
+    }
+    .note-body li { margin-bottom: 2px; }
+
+    .note-body:empty::before {
+      content: attr(data-placeholder);
+      color: var(--dust);
+      opacity: 0.5;
+      font-style: italic;
+    }
+
+    .note-body::-webkit-scrollbar { width: 3px; }
+    .note-body::-webkit-scrollbar-track { background: transparent; }
+    .note-body::-webkit-scrollbar-thumb { background: var(--warm-gray); border-radius: 1px; }
+
+    .note-toolbar {
+      display: flex;
+      gap: 4px;
+      padding: 6px 12px;
+      border-top: 1px solid var(--warm-gray);
+      flex-shrink: 0;
+    }
+
+    .note-toolbar button {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      width: 28px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      color: var(--dust);
+      cursor: pointer;
+      border-radius: 3px;
+      transition: all 120ms ease;
+      outline: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .note-toolbar button:hover { background: var(--warm-gray); color: var(--ink); }
+    .note-toolbar button.active { background: var(--ink); color: var(--parchment); }
+
+    /* ─── Settings Overlay ─── */
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(26, 26, 26, 0.3);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 250ms ease;
+    }
+
+    .settings-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .settings-card {
+      background: var(--card-bg);
+      border-radius: 10px;
+      padding: 24px;
+      width: 88%;
+      max-width: 340px;
+      border: 1px solid var(--warm-gray);
+      transform: translateY(8px);
+      transition: transform 250ms ease;
+    }
+
+    .settings-overlay.open .settings-card { transform: translateY(0); }
+
+    .settings-card .panel-title {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 24px;
+      letter-spacing: 1px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    .form-field label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      color: var(--dust);
+      text-transform: uppercase;
+    }
+
+    .form-field input {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--warm-gray);
+      padding: 6px 0;
+      outline: none;
+      transition: border-color 200ms ease;
+    }
+
+    .form-field input:focus { border-color: var(--ink); }
+
+    .form-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--parchment);
+      background: var(--ink);
+      border: none;
+      padding: 10px 24px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background 200ms ease;
+      outline: none;
+    }
+
+    .btn-primary:hover { background: #333; }
+
+    .btn-secondary {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--dust);
+      background: transparent;
+      border: 1px solid var(--warm-gray);
+      padding: 10px 20px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 200ms ease;
+      outline: none;
+    }
+
+    .btn-secondary:hover { border-color: var(--ink); color: var(--ink); }
+
+    /* ─── Welcome Overlay ─── */
+    .welcome-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--parchment);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      text-align: center;
+      gap: 28px;
+      transition: opacity 400ms ease;
+    }
+
+    .welcome-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .welcome-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .welcome-sub {
+      font-size: 13px;
+      font-weight: 300;
+      color: var(--dust);
+      line-height: 1.8;
+      max-width: 280px;
+    }
+
+    .welcome-form {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .welcome-form label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      color: var(--dust);
+      text-transform: uppercase;
+    }
+
+    .welcome-form input[type="date"] {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--dust);
+      padding: 8px 4px;
+      outline: none;
+      text-align: center;
+      min-width: 180px;
+    }
+
+    .welcome-form input[type="date"]:focus { border-color: var(--ink); }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Welcome Screen (hidden by default, shown only when no birthDate) -->
+  <div class="welcome-overlay hidden" id="welcomeOverlay">
+    <div class="welcome-title">告诉我你的生日，<br>开启生命倒计时。</div>
+    <div class="welcome-sub">这不是催命符。<br>是一面镜子，让你看见还剩多少天。<br>然后，带着觉知，去过今天。</div>
+    <form class="welcome-form" id="welcomeForm">
+      <label for="welcomeBirth">出生日期</label>
+      <input type="date" id="welcomeBirth" required>
+      <button type="submit" class="btn-primary">开启</button>
+    </form>
+  </div>
+
+  <!-- Settings Overlay -->
+  <div class="settings-overlay" id="settingsOverlay">
+    <div class="settings-card">
+      <div class="panel-title">设置</div>
+      <form id="settingsForm">
+        <div class="form-field">
+          <label for="settingsBirth">出生日期</label>
+          <input type="date" id="settingsBirth">
+        </div>
+        <div class="form-field">
+          <label for="settingsMaxAge">预设寿命（岁）</label>
+          <input type="number" id="settingsMaxAge" min="1" max="150" step="1">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">保存</button>
+          <button type="button" class="btn-secondary" id="cancelSettings">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div class="title-bar" id="titleBar">
+    <span class="app-title">生命余额便笺</span>
+    <div class="window-controls">
+      <button class="win-btn" id="settingsBtn" title="设置">&#9881;</button>
+      <button class="win-btn" id="minimizeBtn" title="最小化">&#65293;</button>
+      <button class="win-btn" id="closeBtn" title="关闭">&#10005;</button>
+    </div>
+  </div>
+
+  <div class="main-area" id="mainArea">
+    <!-- Life Counter -->
+    <div class="life-counter" id="lifeCounter">
+      <div class="counter-header">剩余</div>
+      <div class="counter-main">
+        <span class="counter-number" id="counterNumber">&mdash;</span>
+        <span class="counter-suffix">天</span>
+      </div>
+      <div class="progress-labels">
+        <span class="label-elapsed" id="elapsedLabel">已度过 0 天</span>
+        <span class="label-pct" id="remainingPct">0%</span>
+      </div>
+      <div class="progress-dots" id="progressDots"></div>
+      <div class="daily-quote" id="dailyQuote"></div>
+    </div>
+
+    <!-- Single Note Editor -->
+    <div class="note-editor" id="noteEditor">
+      <div class="note-body" contenteditable="true" data-placeholder="写点什么…" id="noteBody"></div>
+      <div class="note-toolbar" id="noteToolbar">
+        <button type="button" title="加粗" data-cmd="bold" id="btnBold">B</button>
+        <button type="button" title="序号列表" data-cmd="insertOrderedList" id="btnOL">1.</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ─── Quote Database ─── */
+    const QUOTES = {
+      work: [
+        "这件事，5年后还重要吗？",
+        "你在这里纠结的时间，可以做完三件事了。",
+        "优先级是拒绝的艺术。",
+        "不是所有的事都值得你全力以赴。",
+        "做不好≠做错了。",
+        "最大的浪费，是不敢开始。",
+        "Deadline不是敌人，是朋友。",
+        "做完，比做好更重要。"
+      ],
+      relation: [
+        "TA最在乎你什么？",
+        "你的时间，就是你最真实的在乎。",
+        "争吵里没有赢家。",
+        "表达爱意不需要等到特殊日子。",
+        "有时候不说话，也是一种陪伴。",
+        "你欠某个人一句对不起，还是一句我爱你？",
+        "关系是两个人共同养成的花园。",
+        "原谅，不是遗忘，而是放下。"
+      ],
+      growth: [
+        "第一步比完美重要。",
+        "你还活着，所以还有机会。",
+        "不舒适，是成长的信号。",
+        "你已经比昨天的你，更老了。",
+        "失败是成长的学费，不是惩罚。",
+        "读不懂的书，就先翻到最后答案那一页。",
+        "所有的弯路，都是直路。",
+        "种子破土之前，没有人知道它有多努力。"
+      ],
+      experience: [
+        "你欠自己一个开始。",
+        "世界比你想象的更大。",
+        "遗憾比尝试更让人难受。",
+        "走出门第一步最难，以后每一步都更轻松。",
+        "有些体验，错过了就是永远错过了。",
+        "你的下一次旅行，藏在你今天的一个决定里。",
+        "别等到老了才去年轻。",
+        "每一个新的第一次，都是你活过的证据。"
+      ]
+    };
+    const ALL_CTXS = ['work', 'relation', 'growth', 'experience'];
+
+    /* ─── State ─── */
+    let state = { birthDate: null, maxAge: 80, note: { html: '', text: '' } };
+
+    /* ─── Runtime Detection ─── */
+    let isPywebview = false;
+
+    /* ─── Data Persistence ─── */
+    async function loadData() {
+      if (isPywebview) {
+        try {
+          const d = await pywebview.api.loadData();
+          if (d) state = { ...state, ...d };
+        } catch (e) { console.error('loadData error', e); }
+      } else {
+        try {
+          const raw = localStorage.getItem('life_sticky_v1');
+          if (raw) state = { ...state, ...JSON.parse(raw) };
+        } catch (e) {}
+      }
+    }
+
+    async function saveData() {
+      if (isPywebview) {
+        try {
+          await pywebview.api.saveData(state);
+        } catch (e) { console.error('saveData error', e); }
+      } else {
+        localStorage.setItem('life_sticky_v1', JSON.stringify(state));
+      }
+    }
+
+    /* ─── Calculation ─── */
+    function calcLife() {
+      if (!state.birthDate) return null;
+      const today = new Date(); today.setHours(0,0,0,0);
+      const birth = new Date(state.birthDate); birth.setHours(0,0,0,0);
+      const diff = today - birth;
+      const daysAlive = Math.floor(diff / 864e5);
+      const maxDays = state.maxAge * 365;
+      const remaining = maxDays - daysAlive;
+      const progress = Math.min(daysAlive / maxDays, 1);
+      return { daysAlive, remaining, maxDays, progress };
+    }
+
+    function getToday() {
+      const n = new Date();
+      return `${n.getFullYear()}\u5E74${n.getMonth()+1}\u6708${n.getDate()}\u65E5`;
+    }
+
+    function getProgressClass(p) {
+      if (p >= 0.8) return 'low';
+      if (p >= 0.5) return 'medium';
+      return 'healthy';
+    }
+
+    /* ─── Pick daily quote ─── */
+    function pickDailyQuote() {
+      const today = getToday();
+      let h = 0;
+      for (let i = 0; i < today.length; i++) { h = ((h << 5) - h) + today.charCodeAt(i); h |= 0; }
+      const ctx = ALL_CTXS[Math.abs(h) % ALL_CTXS.length];
+      const pool = QUOTES[ctx];
+      return pool[Math.abs(h >>> 4) % pool.length];
+    }
+
+    /* ─── Render Life Counter ─── */
+    function renderLife() {
+      const life = calcLife();
+      if (!life) return;
+      const cls = getProgressClass(life.progress);
+      const counterEl = document.getElementById('counterNumber');
+      counterEl.textContent = Math.max(0, life.remaining).toLocaleString();
+      counterEl.className = 'counter-number ' + cls;
+      document.getElementById('elapsedLabel').textContent = '\u5DF2\u5EA6\u8FC7 ' + life.daysAlive.toLocaleString() + ' \u5929';
+      document.getElementById('remainingPct').textContent = (life.progress * 100).toFixed(1) + '%';
+      const container = document.getElementById('progressDots');
+      const total = state.maxAge;
+      const filled = Math.min(Math.floor(life.progress * total), total);
+      container.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot';
+        if (i < filled) dot.classList.add('filled', cls);
+        else if (i === filled && filled < total) dot.classList.add('current', cls);
+        container.appendChild(dot);
+      }
+      document.getElementById('dailyQuote').textContent = pickDailyQuote();
+    }
+
+    /* ─── Render Note ─── */
+    function renderNote() {
+      const body = document.getElementById('noteBody');
+      if (state.note && state.note.html) {
+        body.innerHTML = state.note.html;
+      } else if (state.note && state.note.text) {
+        body.textContent = state.note.text;
+      }
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    /* ─── Window Controls (bound after pywebviewready) ─── */
+    function bindWindowControls() {
+      document.getElementById('closeBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isPywebview) pywebview.api.close_window();
+        else window.close();
+      });
+
+      document.getElementById('minimizeBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isPywebview) pywebview.api.minimize_window();
+      });
+
+      document.getElementById('settingsBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.getElementById('settingsBirth').value = state.birthDate || '';
+        document.getElementById('settingsMaxAge').value = state.maxAge;
+        document.getElementById('settingsOverlay').classList.add('open');
+      });
+
+      // Title bar drag: mousedown → pywebview.api.begin_drag() → Python polls cursor & moves window
+      const titleBar = document.getElementById('titleBar');
+      if (titleBar) {
+        titleBar.addEventListener('mousedown', (e) => {
+          // Skip if clicking on interactive controls or their children
+          if (e.target.closest('.win-btn') || e.target.closest('.window-controls')) return;
+          if (isPywebview && e.button === 0) {
+            pywebview.api.begin_drag();
+          }
+        });
+      }
+    }
+
+    /* ─── Note Editing ─── */
+    function bindNoteEvents() {
+      const body = document.getElementById('noteBody');
+
+      body.addEventListener('input', () => {
+        state.note.html = body.innerHTML;
+        state.note.text = body.textContent;
+        saveData();
+      });
+
+      // Toolbar
+      document.getElementById('btnBold').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        body.focus();
+        document.execCommand('bold', false, null);
+        e.target.classList.toggle('active');
+      });
+
+      document.getElementById('btnOL').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        body.focus();
+        document.execCommand('insertOrderedList', false, null);
+      });
+    }
+
+    /* ─── Settings ─── */
+    function bindSettingsEvents() {
+      document.getElementById('cancelSettings').addEventListener('click', () => {
+        document.getElementById('settingsOverlay').classList.remove('open');
+      });
+
+      document.getElementById('settingsOverlay').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('settingsOverlay')) {
+          document.getElementById('settingsOverlay').classList.remove('open');
+        }
+      });
+
+      document.getElementById('settingsForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.birthDate = document.getElementById('settingsBirth').value;
+        state.maxAge = parseInt(document.getElementById('settingsMaxAge').value, 10) || 80;
+        document.getElementById('settingsOverlay').classList.remove('open');
+        renderLife();
+        saveData();
+      });
+
+      document.getElementById('welcomeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('welcomeBirth').value;
+        if (!val) return;
+        state.birthDate = val;
+        state.maxAge = 80;
+        document.getElementById('welcomeOverlay').classList.add('hidden');
+        renderLife();
+        saveData();
+      });
+    }
+
+    /* ─── ESC key ─── */
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.getElementById('settingsOverlay').classList.remove('open');
+      }
+    });
+
+    /* ─── Init: wait for pywebview bridge ─── */
+    let controlsBound = false;
+
+    function bindControlsIfReady() {
+      if (controlsBound) return;
+      if (typeof pywebview !== 'undefined' && pywebview.api) {
+        isPywebview = true;
+        controlsBound = true;
+        bindWindowControls();
+        // Reload data from backend (more reliable than localStorage)
+        loadData().then(() => {
+          if (state.birthDate) {
+            document.getElementById('welcomeOverlay').classList.add('hidden');
+            renderLife();
+          } else {
+            document.getElementById('welcomeOverlay').classList.remove('hidden');
+          }
+          renderNote();
+        });
+      }
+    }
+
+    // pywebview injects bridge asynchronously — must wait for 'pywebviewready'
+    window.addEventListener('pywebviewready', () => {
+      // Remove old listeners by cloning nodes (init may have bound non-pywebview handlers)
+      ['closeBtn','minimizeBtn','settingsBtn','titleBar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          const clone = el.cloneNode(true);
+          el.parentNode.replaceChild(clone, el);
+        }
+      });
+      bindControlsIfReady();
+    });
+
+    // Also init immediately for non-pywebview environments (browser preview)
+    // and in case pywebviewready already fired before our listener was attached
+    (function init() {
+      isPywebview = typeof pywebview !== 'undefined' && pywebview.api;
+      bindWindowControls();
+      bindNoteEvents();
+      bindSettingsEvents();
+
+      (async () => {
+        await loadData();
+        if (state.birthDate) {
+          // Already configured — keep welcome hidden, show main UI
+          renderLife();
+        } else {
+          // First time — show welcome screen
+          document.getElementById('welcomeOverlay').classList.remove('hidden');
+        }
+        renderNote();
+      })();
+    })();
+  </script>
+</body>
+</html>

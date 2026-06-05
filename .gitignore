@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+
+# Virtual environments
+venv/
+venv-sys/
+
+# PyInstaller build artifacts
+build/
+build-*/
+dist/
+dist-*/
+
+# Electron/web artifacts
+app-data/
+app/node_modules/
+
+# User data (each user has their own)
+data.json
+
+# Design assets (optional, uncomment to exclude)
+# Minimalist_app_icon_for_a__Lif_*.png
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# WorkBuddy internal (not part of the project)
+.workbuddy/
+
+# Misc
+dist2/
+*.lnk

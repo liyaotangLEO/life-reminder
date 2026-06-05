@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>生命余额提醒器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+  <style>
+    /* ─── Reset & Base ─── */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --ink:         #1A1A1A;
+      --dust:        #8B8680;
+      --parchment:   #F5F2EB;
+      --warm-gray:   #E8E5DE;
+      --vermilion:   #C43C32;
+      --amber:       #D4A843;
+      --sage:        #7A9E7E;
+      --font-serif:  'Noto Serif SC', serif;
+      --font-sans:   'Noto Sans SC', sans-serif;
+      --font-garamond: 'EB Garamond', serif;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--parchment);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-weight: 400;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    /* ─── Utility ─── */
+    .visually-hidden {
+      position: absolute;
+      width: 1px; height: 1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
+    }
+
+    /* ─── Main Container ─── */
+    .app-container {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+
+    /* ─── Counter Block ─── */
+    .counter-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 16px;
+      opacity: 0;
+      animation: fadeSlideIn 600ms 200ms ease forwards;
+    }
+
+    .counter-overline {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 300;
+      letter-spacing: 4px;
+      color: var(--dust);
+      text-transform: uppercase;
+    }
+
+    .counter-number {
+      font-family: var(--font-serif);
+      font-size: clamp(72px, 18vw, 112px);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--ink);
+      letter-spacing: -2px;
+      transition: color 800ms ease;
+    }
+
+    .counter-number.low {
+      color: var(--vermilion);
+      animation: breathe 2.4s ease-in-out infinite;
+    }
+
+    .counter-number.medium {
+      color: var(--amber);
+    }
+
+    .counter-number.healthy {
+      color: var(--sage);
+    }
+
+    .counter-suffix {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 300;
+      letter-spacing: 2px;
+      color: var(--dust);
+      margin-top: 4px;
+    }
+
+    /* ─── Date Info ─── */
+    .date-info {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 48px;
+      opacity: 0;
+      animation: fadeSlideIn 600ms 400ms ease forwards;
+    }
+
+    .date-info .today {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--dust);
+      letter-spacing: 1px;
+    }
+
+    .date-info .born {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 300;
+      color: var(--dust);
+      letter-spacing: 1px;
+      opacity: 0.7;
+    }
+
+    .date-info .divider {
+      width: 1px;
+      height: 24px;
+      background: var(--dust);
+      opacity: 0.3;
+      margin: 8px 0;
+    }
+
+    /* ─── Progress Bar ─── */
+    .progress-section {
+      width: 100%;
+      margin-bottom: 56px;
+      opacity: 0;
+      animation: fadeSlideIn 600ms 600ms ease forwards;
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 14px;
+    }
+
+    .progress-labels .label-elapsed {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 300;
+      color: var(--dust);
+      letter-spacing: 0.5px;
+    }
+
+    .progress-labels .label-pct {
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: 0.5px;
+    }
+
+    /* Dot-grid: 80 dots = 80 years, single row */
+    .progress-dots {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .progress-dots .dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--warm-gray);
+      flex: 1 0 auto;
+      max-width: 8px;
+      transition: background 600ms ease, transform 600ms ease;
+    }
+
+    .progress-dots .dot.filled {
+      background: var(--sage);
+    }
+
+    .progress-dots .dot.filled.medium {
+      background: var(--amber);
+    }
+
+    .progress-dots .dot.filled.low {
+      background: var(--vermilion);
+    }
+
+    /* current-year dot: slightly larger, solid, pulses */
+    .progress-dots .dot.current {
+      background: var(--sage);
+      width: 7px;
+      height: 7px;
+      animation: dotPulse 2.4s ease-in-out infinite;
+    }
+
+    .progress-dots .dot.current.medium {
+      background: var(--amber);
+      width: 7px;
+      height: 7px;
+    }
+
+    .progress-dots .dot.current.low {
+      background: var(--vermilion);
+      width: 7px;
+      height: 7px;
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.55; }
+    }
+
+    /* ─── Quote Card ─── */
+    .quote-card {
+      width: 100%;
+      text-align: center;
+      margin-bottom: 48px;
+      min-height: 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      animation: fadeSlideIn 600ms 1000ms ease forwards;
+    }
+
+    .quote-context-tag {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--dust);
+      margin-bottom: 16px;
+      opacity: 0.7;
+    }
+
+    .quote-text {
+      font-family: var(--font-serif);
+      font-size: clamp(18px, 4vw, 22px);
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--ink);
+      font-style: italic;
+      transition: opacity 300ms ease;
+    }
+
+    .quote-text.fading {
+      opacity: 0;
+    }
+
+    .quote-text::before {
+      content: '「';
+      font-style: normal;
+      color: var(--dust);
+    }
+
+    .quote-text::after {
+      content: '」';
+      font-style: normal;
+      color: var(--dust);
+    }
+
+    /* ─── Quote Card ─── */
+    .quote-card {
+      width: 100%;
+      text-align: center;
+      margin-bottom: 48px;
+      min-height: 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      animation: fadeSlideIn 600ms 1000ms ease forwards;
+    }
+
+    .quote-text {
+      font-family: var(--font-serif);
+      font-size: clamp(18px, 4vw, 22px);
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--ink);
+      font-style: italic;
+      transition: opacity 300ms ease;
+    }
+
+    .quote-text.fading {
+      opacity: 0;
+    }
+
+    .quote-text::before {
+      content: '「';
+      font-style: normal;
+      color: var(--dust);
+    }
+
+    .quote-text::after {
+      content: '」';
+      font-style: normal;
+      color: var(--dust);
+    }
+
+    /* ─── Welcome Screen ─── */
+    .welcome-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 32px;
+    }
+
+    .welcome-screen .welcome-title {
+      font-family: var(--font-serif);
+      font-size: clamp(22px, 5vw, 30px);
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .welcome-screen .welcome-sub {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 300;
+      color: var(--dust);
+      line-height: 1.8;
+      max-width: 360px;
+    }
+
+    .welcome-form {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .welcome-form label {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 2px;
+      color: var(--dust);
+      text-transform: uppercase;
+    }
+
+    .welcome-form input[type="date"] {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 400;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--dust);
+      padding: 8px 4px;
+      outline: none;
+      text-align: center;
+      min-width: 200px;
+      cursor: pointer;
+      transition: border-color 300ms ease;
+    }
+
+    .welcome-form input[type="date"]:focus {
+      border-color: var(--ink);
+    }
+
+    .btn-primary {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--parchment);
+      background: var(--ink);
+      border: none;
+      padding: 14px 40px;
+      border-radius: 2px;
+      cursor: pointer;
+      transition: all 300ms ease;
+      outline: none;
+    }
+
+    .btn-primary:hover {
+      background: #333;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    /* ─── Settings Panel ─── */
+    .settings-panel {
+      position: fixed;
+      inset: 0;
+      background: var(--parchment);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      transform: translateY(100%);
+      transition: transform 400ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .settings-panel.open {
+      transform: translateY(0);
+    }
+
+    .settings-panel .panel-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 48px;
+      letter-spacing: 2px;
+    }
+
+    .settings-form {
+      width: 100%;
+      max-width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .form-field label {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      color: var(--dust);
+      text-transform: uppercase;
+    }
+
+    .form-field input {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 400;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--dust);
+      padding: 8px 0;
+      outline: none;
+      transition: border-color 300ms ease;
+    }
+
+    .form-field input:focus {
+      border-color: var(--ink);
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .btn-secondary {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--dust);
+      background: transparent;
+      border: 1px solid var(--warm-gray);
+      padding: 12px 28px;
+      border-radius: 2px;
+      cursor: pointer;
+      transition: all 300ms ease;
+      outline: none;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    .save-toast {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--sage);
+      letter-spacing: 1px;
+      height: 20px;
+      opacity: 0;
+      transition: opacity 300ms ease;
+    }
+
+    .save-toast.visible {
+      opacity: 1;
+    }
+
+    /* ─── Overflow Note ─── */
+    .overflow-note {
+      text-align: center;
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-style: italic;
+      color: var(--sage);
+      line-height: 1.8;
+    }
+
+    /* ─── Animations ─── */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.02); }
+    }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 600px) {
+      body { padding: 24px 16px; }
+      .counter-number { font-size: 80px; }
+      .settings-btn { top: 20px; right: 20px; }
+    }
+
+    /* ─── Page fade ─── */
+    .page { opacity: 0; animation: fadeSlideIn 600ms 1600ms ease forwards; }
+  </style>
+</head>
+<body>
+
+  <!-- Settings Gear -->
+  <button class="settings-btn" id="settingsBtn" aria-label="设置">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  </button>
+
+  <!-- Main App -->
+  <div class="app-container" id="appContainer">
+
+    <!-- Welcome Screen (shown when no birth date) -->
+    <div class="welcome-screen" id="welcomeScreen">
+      <div class="welcome-title">告诉我你的生日，<br>开启你的生命倒计时。</div>
+      <div class="welcome-sub">这不是催命符。<br>是一面镜子，让你看见还剩多少天。<br>然后，带着觉知，去过今天。</div>
+      <form class="welcome-form" id="welcomeForm">
+        <label for="welcomeBirth">出生日期</label>
+        <input type="date" id="welcomeBirth" required>
+        <button type="submit" class="btn-primary">开启</button>
+      </form>
+    </div>
+
+    <!-- Main Counter (hidden until configured) -->
+    <div id="mainCounter" style="display:none;" class="page">
+
+      <div class="counter-block">
+        <div class="counter-overline">剩余</div>
+        <div class="counter-number" id="counterNumber">—</div>
+        <div class="counter-suffix">天</div>
+      </div>
+
+      <div class="date-info">
+        <div class="today" id="todayDate"></div>
+        <div class="divider"></div>
+        <div class="born" id="bornDate"></div>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-labels">
+          <span class="label-elapsed" id="elapsedLabel">已度过 0 天</span>
+          <span class="label-pct" id="remainingPercent">0%</span>
+        </div>
+        <div class="progress-dots" id="progressDots"></div>
+      </div>
+
+      <div class="quote-card">
+        <div class="quote-text" id="quoteText"></div>
+      </div>
+    </div>
+
+    <!-- Overflow note for >80 years old -->
+    <div id="overflowNote" style="display:none;" class="page overflow-note"></div>
+
+  </div>
+
+  <!-- Settings Panel -->
+  <div class="settings-panel" id="settingsPanel">
+    <div class="panel-title">设置</div>
+    <form class="settings-form" id="settingsForm">
+      <div class="form-field">
+        <label for="settingsBirth">出生日期</label>
+        <input type="date" id="settingsBirth">
+      </div>
+      <div class="form-field">
+        <label for="settingsMaxAge">预设寿命（岁）</label>
+        <input type="number" id="settingsMaxAge" min="1" max="150" step="1">
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">保存</button>
+        <button type="button" class="btn-secondary" id="cancelSettings">取消</button>
+      </div>
+      <div class="save-toast" id="saveToast">已保存</div>
+    </form>
+  </div>
+
+  <script>
+    /* ─── Quote Database ─── */
+    const QUOTES = {
+      work: [
+        "这件事，5年后还重要吗？",
+        "你在这里纠结的时间，可以做完三件事了。",
+        "优先级是拒绝的艺术。",
+        "不是所有的事都值得你全力以赴。",
+        "做不好≠做错了。",
+        "最大的浪费，是不敢开始。",
+        "Deadline不是敌人，是朋友。",
+        "做完，比做好更重要。"
+      ],
+      relation: [
+        "TA最在乎你什么？",
+        "你的时间，就是你最真实的在乎。",
+        "争吵里没有赢家。",
+        "表达爱意不需要等到特殊日子。",
+        "有时候不说话，也是一种陪伴。",
+        "你欠某个人一句对不起，还是一句我爱你？",
+        "关系是两个人共同养成的花园。",
+        "原谅，不是遗忘，而是放下。"
+      ],
+      growth: [
+        "第一步比完美重要。",
+        "你还活着，所以还有机会。",
+        "不舒适，是成长的信号。",
+        "你已经比昨天的你，更老了。",
+        "失败是成长的学费，不是惩罚。",
+        "读不懂的书，就先翻到最后答案那一页。",
+        "所有的弯路，都是直路。",
+        "种子破土之前，没有人知道它有多努力。"
+      ],
+      experience: [
+        "你欠自己一个开始。",
+        "世界比你想象的更大。",
+        "遗憾比尝试更让人难受。",
+        "走出门第一步最难，以后每一步都更轻松。",
+        "有些体验，错过了就是永远错过了。",
+        "你的下一次旅行，藏在你今天的一个决定里。",
+        "别等到老了才去年轻。",
+        "每一个新的第一次，都是你活过的证据。"
+      ]
+    };
+
+    const CTX_LABELS = {
+      work: '工作情境',
+      relation: '关系情境',
+      growth: '成长情境',
+      experience: '体验情境'
+    };
+
+    /* ─── State ─── */
+    const ALL_CTXS = ['work', 'relation', 'growth', 'experience'];
+    let state = {
+      birthDate: null,
+      maxAge: 80,
+      todayCtx: 'work',
+      todayQuote: ''
+    };
+
+    /* ─── Storage ─── */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('life_reminder_v1');
+        if (raw) {
+          const saved = JSON.parse(raw);
+          state.birthDate = saved.birthDate || null;
+          state.maxAge = saved.maxAge || 80;
+        }
+      } catch (e) {}
+    }
+
+    function saveState() {
+      localStorage.setItem('life_reminder_v1', JSON.stringify({
+        birthDate: state.birthDate,
+        maxAge: state.maxAge
+      }));
+    }
+
+    /* ─── Calculation ─── */
+    function calcLife() {
+      if (!state.birthDate) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const birth = new Date(state.birthDate);
+      birth.setHours(0, 0, 0, 0);
+      const diffMs = today - birth;
+      const daysAlive = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      const maxDays = state.maxAge * 365;
+      const remaining = maxDays - daysAlive;
+      const progress = Math.min(daysAlive / maxDays, 1);
+      return { daysAlive, remaining, maxDays, progress };
+    }
+
+    function formatDate(dateStr) {
+      const d = new Date(dateStr);
+      return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+    }
+
+    function getToday() {
+      const now = new Date();
+      return `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日`;
+    }
+
+    function getProgressClass(progress) {
+      if (progress >= 0.8) return 'low';
+      if (progress >= 0.5) return 'medium';
+      return 'healthy';
+    }
+
+    /* ─── Pick one random context + quote per day ─── */
+    function pickDailyQuote() {
+      // Seed with today's date string so all sessions on the same day get the same quote
+      const today = getToday();
+      let hash = 0;
+      for (let i = 0; i < today.length; i++) {
+        hash = ((hash << 5) - hash) + today.charCodeAt(i);
+        hash |= 0;
+      }
+      const ctxIndex = Math.abs(hash) % ALL_CTXS.length;
+      const ctx = ALL_CTXS[ctxIndex];
+      const pool = QUOTES[ctx];
+      const quoteIndex = Math.abs(hash >>> 4) % pool.length;
+      state.todayCtx = ctx;
+      state.todayQuote = pool[quoteIndex];
+    }
+
+    /* ─── Dot-grid renderer ─── */
+    function renderDots(progress, cls) {
+      const container = document.getElementById('progressDots');
+      const total = state.maxAge;
+      // How many whole years have passed
+      const filledCount = Math.min(Math.floor(progress * total), total);
+      const hasCurrent = filledCount < total;
+
+      container.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot';
+        if (i < filledCount) {
+          dot.classList.add('filled', cls);
+        } else if (i === filledCount && hasCurrent) {
+          dot.classList.add('current', cls);
+        }
+        container.appendChild(dot);
+      }
+    }
+
+    /* ─── Render ─── */
+    function render() {
+      if (!state.birthDate) {
+        showWelcome();
+        return;
+      }
+
+      const life = calcLife();
+      document.getElementById('welcomeScreen').style.display = 'none';
+      document.getElementById('overflowNote').style.display = 'none';
+      document.getElementById('mainCounter').style.display = '';
+
+      if (life.remaining <= 0) {
+        // Overflow
+        document.getElementById('mainCounter').style.display = 'none';
+        document.getElementById('overflowNote').style.display = '';
+        document.getElementById('overflowNote').textContent =
+          '你已经活过了预设的 80 年。\n这多出来的每一天，都是奖励。';
+        return;
+      }
+
+      // Counter number
+      const counterEl = document.getElementById('counterNumber');
+      counterEl.textContent = life.remaining.toLocaleString();
+      const cls = getProgressClass(life.progress);
+      counterEl.className = 'counter-number ' + (cls === 'low' ? 'low' : cls === 'medium' ? 'medium' : 'healthy');
+
+      // Date info
+      document.getElementById('todayDate').textContent = '今天是 ' + getToday();
+      document.getElementById('bornDate').textContent = '出生于 ' + formatDate(state.birthDate);
+
+      // Progress — dot grid (one dot per year)
+      const pct = (life.progress * 100).toFixed(1);
+      document.getElementById('elapsedLabel').textContent = `已度过 ${life.daysAlive.toLocaleString()} 天`;
+      document.getElementById('remainingPercent').textContent = pct + '%';
+      renderDots(life.progress, cls);
+
+      // Quote — pick a random context + quote once per day
+      pickDailyQuote();
+      document.getElementById('quoteText').textContent = state.todayQuote;
+    }
+
+    function showWelcome() {
+      document.getElementById('welcomeScreen').style.display = '';
+      document.getElementById('mainCounter').style.display = 'none';
+      document.getElementById('overflowNote').style.display = 'none';
+      document.getElementById('settingsBtn').style.display = 'none';
+    }
+
+    /* ─── Event Handlers ─── */
+
+    // Welcome form
+    document.getElementById('welcomeForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const val = document.getElementById('welcomeBirth').value;
+      if (!val) return;
+      state.birthDate = val;
+      state.maxAge = 80;
+      saveState();
+      document.getElementById('settingsBtn').style.display = '';
+      render();
+    });
+
+    // Settings gear
+    document.getElementById('settingsBtn').addEventListener('click', function() {
+      // Populate current values
+      document.getElementById('settingsBirth').value = state.birthDate || '';
+      document.getElementById('settingsMaxAge').value = state.maxAge;
+      document.getElementById('settingsPanel').classList.add('open');
+      document.getElementById('saveToast').classList.remove('visible');
+    });
+
+    // Cancel settings
+    document.getElementById('cancelSettings').addEventListener('click', function() {
+      document.getElementById('settingsPanel').classList.remove('open');
+    });
+
+    // Save settings
+    document.getElementById('settingsForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const birth = document.getElementById('settingsBirth').value;
+      const maxAge = parseInt(document.getElementById('settingsMaxAge').value, 10);
+      if (!birth || !maxAge || maxAge < 1) return;
+      state.birthDate = birth;
+      state.maxAge = maxAge;
+      saveState();
+      document.getElementById('settingsPanel').classList.remove('open');
+      document.getElementById('saveToast').classList.add('visible');
+      setTimeout(() => document.getElementById('saveToast').classList.remove('visible'), 2000);
+      render();
+    });
+
+    // Close settings on ESC
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        document.getElementById('settingsPanel').classList.remove('open');
+      }
+    });
+
+    /* ─── Init ─── */
+    loadState();
+    if (state.birthDate) {
+      document.getElementById('settingsBtn').style.display = '';
+      render();
+    } else {
+      document.getElementById('settingsBtn').style.display = 'none';
+      showWelcome();
+    }
+
+    // Auto fullscreen — try entering fullscreen mode shortly after load
+    // Press ESC once to exit fullscreen
+    let escCount = 0;
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        const fsDoc = document.fullscreenElement;
+        if (fsDoc) {
+          e.preventDefault();
+          escCount++;
+          if (escCount >= 2) {
+            document.exitFullscreen();
+            escCount = 0;
+          }
+          return;
+        }
+        document.getElementById('settingsPanel').classList.remove('open');
+      }
+    });
+
+    // Request fullscreen after a brief delay (allows user gesture-like context)
+    setTimeout(function() {
+      if (!document.fullscreenElement && state.birthDate) {
+        document.documentElement.requestFullscreen().catch(function() {});
+      }, 800);
+    }, 1200);
+  </script>
+</body>
+</html>
